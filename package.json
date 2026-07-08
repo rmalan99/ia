@@ -1,0 +1,63 @@
+{
+  "name": "@mouseinyl-/ia",
+  "version": "0.1.0",
+  "description": "Skill marketplace CLI for OpenCode (and friends). Browse, select and install skills from the rmalan99/ia repository.",
+  "type": "module",
+  "bin": {
+    "ia": "./bin/ia.js"
+  },
+  "files": [
+    "dist/",
+    "bin/",
+    "manifest.json",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "tsc",
+    "start": "node dist/bin/ia.js",
+    "dev": "tsx bin/ia.js",
+    "tui": "tsx bin/ia.js",
+    "typecheck": "tsc --noEmit",
+    "prepublishOnly": "npm run typecheck && npm run build",
+    "release": "npm version patch && npm publish --access public",
+    "release:minor": "npm version minor && npm publish --access public",
+    "release:major": "npm version major && npm publish --access public"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "ink": "^5.0.1",
+    "ink-spinner": "^5.0.0",
+    "ink-text-input": "^6.0.0",
+    "meow": "^13.2.0",
+    "react": "^18.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^20.14.10",
+    "@types/react": "^18.3.3",
+    "tsx": "^4.16.2",
+    "typescript": "^5.5.3"
+  },
+  "keywords": [
+    "opencode",
+    "skills",
+    "marketplace",
+    "tui",
+    "cli",
+    "i18n"
+  ],
+  "license": "Apache-2.0",
+  "author": "rmalan99",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/rmalan99/ia.git"
+  },
+  "bugs": {
+    "url": "https://github.com/rmalan99/ia/issues"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  }
+}

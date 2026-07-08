@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-07-08T16:30:00Z",
+  "skills": [
+    {
+      "name": "i18n-website",
+      "version": "1.0.0",
+      "description": "Multi-language websites with canonical TS dict shape, parity rules, framework loaders (Next.js, Astro) and SEO (hreflang, sitemap).",
+      "triggers": [
+        "i18n",
+        "multi-language",
+        "translation files",
+        "lang folder",
+        "translation parity"
+      ],
+      "repoPath": "i18n-website/",
+      "installs": {
+        "local": {
+          "skillsDir": "skills/i18n-website/",
+          "commandsDir": "commands/"
+        }
+      },
+      "dependencies": [],
+      "sizeKb": 48,
+      "license": "Apache-2.0"
+    }
+  ]
+}
