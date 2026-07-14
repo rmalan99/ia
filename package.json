@@ -17,6 +17,8 @@
     "start": "node dist/bin/ia.js",
     "dev": "tsx bin/ia.js",
     "tui": "tsx bin/ia.js",
+    "test": "vitest run",
+    "test:watch": "vitest",
     "typecheck": "tsc --noEmit",
     "prepublishOnly": "npm run typecheck && npm run build",
     "release": "npm version patch && npm publish --access public",
@@ -36,8 +38,10 @@
   "devDependencies": {
     "@types/node": "^20.14.10",
     "@types/react": "^18.3.3",
+    "ink-testing-library": "^4.0.0",
     "tsx": "^4.16.2",
-    "typescript": "^5.5.3"
+    "typescript": "^5.5.3",
+    "vitest": "^3.2.6"
   },
   "keywords": [
     "opencode",

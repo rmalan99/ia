@@ -12,6 +12,7 @@ export interface InstallOptions {
   dryRun?: boolean;
   symlink?: boolean;
   source?: string;
+  signal?: AbortSignal;
 }
 
 export interface InstallResult {
@@ -57,11 +58,13 @@ function targetBase(target: InstallTarget): string {
   }
 }
 
-async function backupExisting(path: string): Promise<string | null> {
+async function backupExisting(path: string, signal?: AbortSignal): Promise<string | null> {
   if (!existsSync(path)) return null;
   const ts = Math.floor(Date.now() / 1000);
   const backupPath = `${path}.bak.${ts}`;
+  signal?.throwIfAborted();
   await cp(path, backupPath, { recursive: true });
+  signal?.throwIfAborted();
   return backupPath;
 }
 
@@ -79,7 +82,7 @@ function resolveSkillRoot(sourceRoot: string, skill: Skill): string {
 }
 
 export async function installSkill(opts: InstallOptions): Promise<InstallResult> {
-  const { skill, target, dryRun = false, symlink: useSymlink = false, source: localSource } = opts;
+  const { skill, target, dryRun = false, symlink: useSymlink = false, source: localSource, signal } = opts;
   const installTarget = skill.installs[target];
   if (!installTarget) {
     throw new Error(
@@ -93,7 +96,9 @@ export async function installSkill(opts: InstallOptions): Promise<InstallResult>
 
   const sourceRoot = localSource
     ? resolveSkillRoot(resolve(localSource), skill)
-    : await downloadSkillToCache(skill);
+    : await downloadSkillToCache(skill, undefined, signal);
+
+  signal?.throwIfAborted();
 
   const sourceSkillsDir = join(sourceRoot, installTarget.skillsDir);
   const sourceCommandsDir = join(sourceRoot, installTarget.commandsDir);
@@ -112,17 +117,25 @@ export async function installSkill(opts: InstallOptions): Promise<InstallResult>
     return { skill: skill.name, version: skill.version, target, targetDir: targetSkillsDir, files, mode: useSymlink ? 'symlink' : 'copy', dryRun: true };
   }
 
+  signal?.throwIfAborted();
+
   await mkdir(base, { recursive: true });
+  signal?.throwIfAborted();
   await mkdir(join(base, 'skills'), { recursive: true });
+  signal?.throwIfAborted();
   await mkdir(targetCommandsDir, { recursive: true });
+  signal?.throwIfAborted();
 
   if (useSymlink) {
     if (existsSync(targetSkillsDir)) await rm(targetSkillsDir, { recursive: true, force: true });
+    signal?.throwIfAborted();
     await symlink(sourceSkillsDir, targetSkillsDir);
+    signal?.throwIfAborted();
     files.push(targetSkillsDir);
   } else {
-    await backupExisting(targetSkillsDir);
+    await backupExisting(targetSkillsDir, signal);
     await cp(sourceSkillsDir, targetSkillsDir, { recursive: true });
+    signal?.throwIfAborted();
     await collectFiles(sourceSkillsDir, targetSkillsDir, files);
   }
 
@@ -130,13 +143,15 @@ export async function installSkill(opts: InstallOptions): Promise<InstallResult>
     const cmdSrc = join(sourceCommandsDir, `${skill.name}.md`);
     const cmdDest = join(targetCommandsDir, `${skill.name}.md`);
     if (existsSync(cmdSrc)) {
-      await backupExisting(cmdDest);
+      await backupExisting(cmdDest, signal);
       await cp(cmdSrc, cmdDest);
+      signal?.throwIfAborted();
       files.push(cmdDest);
     }
   }
 
-  await stampInstalledVersion(targetSkillsDir, skill.version);
+  signal?.throwIfAborted();
+  await stampInstalledVersion(targetSkillsDir, skill.version, signal);
 
   return { skill: skill.name, version: skill.version, target, targetDir: targetSkillsDir, files, mode: useSymlink ? 'symlink' : 'copy', dryRun: false };
 }
@@ -169,11 +184,12 @@ async function collectFiles(src: string, dest: string, out: string[]): Promise<v
   }
 }
 
-async function stampInstalledVersion(skillsDir: string, version: string): Promise<void> {
+async function stampInstalledVersion(skillsDir: string, version: string, signal?: AbortSignal): Promise<void> {
   const skillMd = join(skillsDir, 'SKILL.md');
   if (!existsSync(skillMd)) return;
   const original = await readFile(skillMd, 'utf8');
   const stamped = injectFrontmatter(original, { installedAt: new Date().toISOString(), version });
+  signal?.throwIfAborted();
   if (stamped !== original) await writeFile(skillMd, stamped, 'utf8');
 }
 

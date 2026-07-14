@@ -6,9 +6,10 @@ interface Props {
   skills: Skill[];
   installed: InstalledSkill[];
   selected: Set<string>;
+  focused: number;
 }
 
-export function SkillList({ skills, installed, selected }: Props): React.ReactElement {
+export function SkillList({ skills, installed, selected, focused }: Props): React.ReactElement {
   const groups: Record<'installed-updates' | 'available' | 'available-new', Skill[]> = {
     'installed-updates': [],
     available: [],
@@ -32,6 +33,7 @@ export function SkillList({ skills, installed, selected }: Props): React.ReactEl
         : `installed v${inst.version} → v${s.version} (update)`
       : 'new';
     const statusColor = inst ? (inst.version === s.version ? 'green' : 'yellow') : 'cyan';
+    const isFocused = skills[focused]?.name === s.name;
 
     return React.createElement(
       Box,
@@ -39,7 +41,7 @@ export function SkillList({ skills, installed, selected }: Props): React.ReactEl
       React.createElement(
         Box,
         {},
-        React.createElement(Text, { color: isSelected ? 'green' : 'gray' }, `${checkbox} `),
+        React.createElement(Text, { color: isFocused ? 'cyan' : isSelected ? 'green' : 'gray' }, `${isFocused ? '>' : ' '} ${checkbox} `),
         React.createElement(Text, { bold: true }, s.name.padEnd(20)),
         React.createElement(Text, { dimColor: true }, `v${s.version}`.padEnd(10)),
         React.createElement(Text, { color: statusColor }, status.padEnd(40)),

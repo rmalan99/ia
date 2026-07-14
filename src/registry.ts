@@ -1,6 +1,6 @@
-import { readFile, stat, writeFile, mkdir } from 'node:fs/promises';
+import { readFile, stat, writeFile, mkdir, rename, rm } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fetchRemoteFile, gitArchiveToDir } from './utils/git.js';
 
@@ -8,6 +8,7 @@ export const REPO_OWNER = 'rmalan99';
 export const REPO_NAME = 'ia';
 export const REPO_BRANCH = 'main';
 export const MANIFEST_URL = `https://raw.githubusercontent.com/${REPO_OWNER}/${REPO_NAME}/${REPO_BRANCH}/manifest.json`;
+export const REPOSITORY_URL = `https://github.com/${REPO_OWNER}/${REPO_NAME}.git`;
 
 export interface SkillInstallTarget {
   skillsDir: string;
@@ -40,7 +41,7 @@ export interface InstalledSkill {
   paths: string[];
 }
 
-export async function fetchManifest(sourceOverride?: string): Promise<Manifest> {
+export async function fetchManifest(sourceOverride?: string, signal?: AbortSignal): Promise<Manifest> {
   let path = sourceOverride;
   if (path) {
     const { stat } = await import('node:fs/promises');
@@ -62,7 +63,7 @@ export async function fetchManifest(sourceOverride?: string): Promise<Manifest> 
   }
   const raw = path
     ? await readFile(path, 'utf8')
-    : await fetchRemoteFile(MANIFEST_URL);
+    : await fetchRemoteFile(MANIFEST_URL, { signal });
   const parsed = JSON.parse(raw) as Manifest;
   if (parsed.schemaVersion !== 1) {
     throw new Error(`Unsupported manifest schemaVersion ${parsed.schemaVersion}. Expected 1.`);
@@ -141,23 +142,47 @@ async function readFrontmatter(filePath: string): Promise<Frontmatter> {
   return result;
 }
 
-export async function downloadSkillToCache(skill: Skill, cacheDir?: string): Promise<string> {
-  const base = cacheDir ?? join(tmpdir(), 'ia-skills');
-  const dest = join(base, skill.name, skill.version);
+export async function downloadSkillToCache(skill: Skill, cacheDir?: string, signal?: AbortSignal): Promise<string> {
+  const safeSegment = (value: string, field: string) => {
+    if (!/^[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(value) || value === '.' || value === '..') {
+      throw new Error(`Invalid skill ${field}: ${JSON.stringify(value)}`);
+    }
+    return value;
+  };
+  const base = resolve(cacheDir ?? join(tmpdir(), 'ia-skills'));
+  const dest = resolve(base, safeSegment(skill.name, 'name'), safeSegment(skill.version, 'version'));
+  const cacheRelative = relative(base, dest);
+  if (!cacheRelative || cacheRelative.startsWith(`..${process.platform === 'win32' ? '\\' : '/'}`) || isAbsolute(cacheRelative)) {
+    throw new Error('Skill cache destination escapes the cache root');
+  }
   if (existsSync(join(dest, '.downloaded'))) return dest;
-  await mkdir(dest, { recursive: true });
+  const staging = `${dest}.tmp-${process.pid}-${Date.now()}`;
 
-  const archiveUrl = `https://github.com/${REPO_OWNER}/${REPO_NAME}/archive/${REPO_BRANCH}.tar.gz`;
-  await gitArchiveToDir({
-    url: archiveUrl,
-    subpath: skill.repoPath.replace(/\/$/, ''),
-    dest,
-  });
-
-  // Marker file so we don't re-download.
-  await writeFile(join(dest, '.downloaded'), new Date().toISOString(), 'utf8');
-  await stat(dest);
-  return dest;
+  signal?.throwIfAborted();
+  await mkdir(dirname(staging), { recursive: true });
+  signal?.throwIfAborted();
+  await rm(staging, { recursive: true, force: true });
+  signal?.throwIfAborted();
+  await mkdir(staging, { recursive: true });
+  try {
+    await gitArchiveToDir({
+      url: REPOSITORY_URL,
+      subpath: skill.repoPath.replace(/\/$/, ''),
+      dest: staging,
+      signal,
+    });
+    signal?.throwIfAborted();
+    await writeFile(join(staging, '.downloaded'), new Date().toISOString(), 'utf8');
+    signal?.throwIfAborted();
+    await rm(dest, { recursive: true, force: true });
+    signal?.throwIfAborted();
+    await rename(staging, dest);
+    await stat(dest);
+    return dest;
+  } catch (error) {
+    await rm(staging, { recursive: true, force: true });
+    throw error;
+  }
 }
 
 export { dirname };
